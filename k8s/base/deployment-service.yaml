@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-buques
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: ms-buques }
+  template:
+    metadata:
+      labels: { app: ms-buques }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: ms-buques
+          image: REPLACE_IMAGE
+          ports: [{ containerPort: 8080 }]
+          env:
+            - name: DB_URL
+              valueFrom: { secretKeyRef: { name: porttrack-secrets, key: DB_URL } }
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: porttrack-secrets, key: DB_USER } }
+            - name: DB_PASS
+              valueFrom: { secretKeyRef: { name: porttrack-secrets, key: DB_PASS } }
+          readinessProbe:
+            httpGet: { path: /health/ready, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health/live, port: 8080 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "200m", memory: "256Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: svc-buques
+spec:
+  selector: { app: ms-buques }
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
